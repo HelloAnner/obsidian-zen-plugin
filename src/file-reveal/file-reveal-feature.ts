@@ -2,12 +2,8 @@ import { MarkdownView, Plugin, TFile, type View } from 'obsidian';
 
 /** Adapter for Obsidian's built-in (virtualized) file explorer. */
 interface ExplorerView extends View {
-  fileItems?: Record<string, { selfEl: HTMLElement; parent?: ExplorerItem }>;
+  fileItems?: Record<string, { selfEl: HTMLElement }>;
   revealActiveFile?: () => void;
-}
-interface ExplorerItem {
-  parent?: ExplorerItem;
-  setCollapsed?: (collapsed: boolean, animate: boolean) => void;
 }
 
 /** Reveal the active note without activating the explorer or moving editor focus. */
@@ -47,26 +43,17 @@ export class ZenFileRevealFeature {
     for (const leaf of workspace.getLeavesOfType('file-explorer')) {
       const view = leaf.view as ExplorerView;
       if (!view.containerEl.isShown()) continue;
-      const item = view.fileItems?.[file.path];
-      if (!item || !view.revealActiveFile) continue;
-      // The native implementation expands ancestors and materializes the virtual
-      // row. Unlike revealInFolder, it does not activate the sidebar leaf.
-      let parent = item.parent;
-      while (parent) {
-        parent.setCollapsed?.(false, false);
-        parent = parent.parent;
+      const row = view.fileItems?.[file.path]?.selfEl;
+      const scroller = view.containerEl.querySelector<HTMLElement>('.nav-files-container');
+      if (!row || !scroller?.clientHeight) continue;
+      if (scroller.contains(row)) {
+        const rect = row.getBoundingClientRect();
+        const top = scroller.getBoundingClientRect().top + scroller.clientTop;
+        if (rect.height > 0 && rect.top >= top && rect.bottom <= top + scroller.clientHeight) continue;
       }
-      view.revealActiveFile();
-      this.frame = requestAnimationFrame(() => {
-        if (this.disposed || workspace.getActiveFile()?.path !== file.path) return;
-        const row = view.fileItems?.[file.path]?.selfEl;
-        const scroller = view.containerEl.querySelector<HTMLElement>('.nav-files-container');
-        if (!row?.isConnected || !scroller?.clientHeight || !view.containerEl.isShown()) return;
-        const rowRect = row.getBoundingClientRect();
-        const scrollRect = scroller.getBoundingClientRect();
-        const delta = rowRect.top + rowRect.height / 2 - scrollRect.top - scroller.clientHeight / 2;
-        if (Math.abs(delta) > 1) scroller.scrollTop += delta;
-      });
+      // A folded or virtualized row has no usable DOM bounds. Native reveal
+      // expands its ancestors and scrolls the nearest edge without taking focus.
+      view.revealActiveFile?.();
     }
   }
 }
