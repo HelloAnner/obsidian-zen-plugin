@@ -42,7 +42,11 @@ export class ZenTerminalFeature {
       else this.session.mount(host);
       return this.session;
     }));
-    this.plugin.addCommand({ id: 'open-terminal', name: '打开侧栏终端', callback: () => { void this.show(true); } });
+    this.plugin.addCommand({
+      id: 'open-terminal', name: '打开侧栏终端',
+      hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'j' }],
+      callback: () => { void this.show(true); },
+    });
     workspace.onLayoutReady(() => { if (!this.disposed) void this.show(false); });
     this.plugin.register(() => { this.disposed = true; this.session?.dispose(); });
   }
