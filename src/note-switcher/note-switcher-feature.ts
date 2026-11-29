@@ -1,6 +1,6 @@
 import { Prec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { MarkdownView, Notice, Plugin, TFile, type WorkspaceLeaf } from 'obsidian';
+import { MarkdownView, Notice, Platform, Plugin, TFile, type App, type Command, type WorkspaceLeaf } from 'obsidian';
 import { getSessionStore, type NoteDirection, type NoteSwitcherStore } from './store';
 import { NOTE_SWITCHER_VIEW, NoteSwitcherView } from './view';
 import { NotePositions } from './note-positions';
@@ -28,17 +28,6 @@ export class ZenNoteSwitcherFeature {
       id: 'open-note-switcher', name: '打开笔记切换列表',
       callback: () => { void this.show(true); },
     });
-    // Capture before Obsidian's close-tab shortcut, including in reading view.
-    this.plugin.registerDomEvent(window, 'keydown', (event) => {
-      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.isComposing
-        || event.key.toLowerCase() !== 'w' || event.defaultPrevented) return;
-      const view = workspace.getActiveViewOfType(MarkdownView);
-      if (!view?.file || !event.composedPath().includes(view.containerEl)) return;
-      const path = view.file.path;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (!event.repeat) this.enqueue(() => this.remove(path));
-    }, true);
     for (const direction of [-1, 1] as const) {
       this.plugin.addCommand({
         id: direction === -1 ? 'previous-note-in-list' : 'next-note-in-list',
@@ -70,12 +59,42 @@ export class ZenNoteSwitcherFeature {
     this.plugin.registerEvent(vault.on('delete', (file) => this.store.removeTree(file.path)));
     workspace.onLayoutReady(() => {
       if (this.disposed) return;
+      if (Platform.isMacOS) this.bindNativeCloseCommand();
       this.store.retain((path) => vault.getAbstractFileByPath(path) instanceof TFile);
       const file = workspace.getActiveFile();
       if (file) this.store.visit(file.path);
       // Let Obsidian finish restoring deferred/custom leaves after registerView.
       const timer = window.setTimeout(() => { if (!this.disposed) void this.show(false); }, 500);
       this.plugin.register(() => window.clearTimeout(timer));
+    });
+  }
+
+  private bindNativeCloseCommand(): void {
+    // The macOS menu dispatches workspace:close directly, without a DOM keydown.
+    const app = this.plugin.app as App & { commands?: { findCommand?(id: string): Command | undefined } };
+    const command = app.commands?.findCommand?.('workspace:close');
+    const original = command?.checkCallback;
+    if (!command || !original) {
+      console.warn('[zen] Native close-tab command unavailable');
+      return;
+    }
+    const close: typeof original = (checking) => {
+      const { workspace } = app;
+      const active = workspace.activeLeaf;
+      const root = active?.getRoot();
+      const leaf = root === workspace.leftSplit || root === workspace.rightSplit
+        ? workspace.getMostRecentLeaf(workspace.rootSplit) : active;
+      const file = leaf?.view instanceof MarkdownView ? leaf.view.file : null;
+      if (this.disposed || !file) return original.call(command, checking);
+      if (!checking) {
+        const path = file.path;
+        this.enqueue(() => this.remove(path));
+      }
+      return true;
+    };
+    command.checkCallback = close;
+    this.plugin.register(() => {
+      if (command.checkCallback === close) command.checkCallback = original;
     });
   }
 
