@@ -29,8 +29,9 @@ export class NoteSwitcherStore {
 
   adjacent(direction: NoteDirection): string | null {
     const index = this.paths.indexOf(this.currentPath ?? '');
-    if (index < 0) return null;
-    return this.paths[index + direction] ?? null;
+    const count = this.paths.length;
+    if (index < 0 || count < 2) return null;
+    return this.paths[(index + direction + count) % count];
   }
 
   move(path: string, direction: NoteDirection): void {
@@ -49,9 +50,12 @@ export class NoteSwitcherStore {
     this.emit();
   }
 
-  /** Current removal selects its successor, or its predecessor at the end. */
-  remove(path: string): void {
+  /** Return the next note to display only when removing the current entry. */
+  remove(path: string): string | null {
+    const next = this.currentPath === path ? this.adjacent(1) : null;
+    if (next) this.currentPath = next;
     this.removeMatching((candidate) => candidate === path);
+    return next;
   }
 
   removeTree(path: string): void {

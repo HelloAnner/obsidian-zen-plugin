@@ -16,12 +16,13 @@ test('new Markdown notes append; revisits retain their original positions', () =
   assert.deepEqual(store.snapshot(), { paths: ['a.md', 'b.md', 'c.md'], currentPath: 'a.md' });
 });
 
-test('navigation follows fixed order and stops at either boundary', () => {
+test('navigation follows fixed order and wraps at either boundary', () => {
   const store = notes('a.md', 'b.md', 'c.md');
-  assert.equal(store.adjacent(1), null);
+  assert.equal(store.adjacent(1), 'a.md');
   assert.equal(store.adjacent(-1), 'b.md');
   store.visit('a.md');
-  assert.equal(store.adjacent(-1), null);
+  assert.equal(store.adjacent(-1), 'c.md');
+  assert.equal(notes('only.md').adjacent(-1), null);
   assert.equal(store.adjacent(1), 'b.md');
   assert.equal(new NoteSwitcherStore().adjacent(1), null);
 });
@@ -48,10 +49,12 @@ test('dragging to an absolute index preserves current and rejects invalid target
   assert.equal(store.snapshot().currentPath, 'd.md');
 });
 
-test('current removal selects successor, then predecessor, then null', () => {
+test('current removal returns its circular successor or null', () => {
   const store = notes('a.md', 'b.md', 'c.md');
+  store.visit('d.md');
+  assert.equal(store.remove('d.md'), 'a.md');
   store.visit('b.md');
-  store.remove('b.md');
+  assert.equal(store.remove('b.md'), 'c.md');
   assert.equal(store.snapshot().currentPath, 'c.md');
   store.remove('c.md');
   assert.equal(store.snapshot().currentPath, 'a.md');

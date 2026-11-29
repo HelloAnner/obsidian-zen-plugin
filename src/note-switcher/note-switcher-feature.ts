@@ -28,6 +28,17 @@ export class ZenNoteSwitcherFeature {
       id: 'open-note-switcher', name: '打开笔记切换列表',
       callback: () => { void this.show(true); },
     });
+    // Capture before Obsidian's close-tab shortcut, including in reading view.
+    this.plugin.registerDomEvent(window, 'keydown', (event) => {
+      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey || event.isComposing
+        || event.key.toLowerCase() !== 'w' || event.defaultPrevented) return;
+      const view = workspace.getActiveViewOfType(MarkdownView);
+      if (!view?.file || !event.composedPath().includes(view.containerEl)) return;
+      const path = view.file.path;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) this.enqueue(() => this.remove(path));
+    }, true);
     for (const direction of [-1, 1] as const) {
       this.plugin.addCommand({
         id: direction === -1 ? 'previous-note-in-list' : 'next-note-in-list',
@@ -87,9 +98,8 @@ export class ZenNoteSwitcherFeature {
   }
 
   private async remove(path: string): Promise<void> {
-    // Removing affects session state only. Do not close or delete the document,
-    // and do not force-open the replacement pointer (which could re-add it).
-    this.store.remove(path);
+    const next = this.store.remove(path);
+    if (next) await this.open(next);
   }
 
   private async open(path: string): Promise<void> {
