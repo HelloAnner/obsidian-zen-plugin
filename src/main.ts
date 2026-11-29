@@ -12,6 +12,7 @@ import { ZenHighlightFeature } from './highlight/highlight-feature';
 import { ZenOutlineFeature } from './outline/outline-feature';
 import { ZenNoteSwitcherFeature } from './note-switcher/note-switcher-feature';
 import { ZenFileRevealFeature } from './file-reveal/file-reveal-feature';
+import { ZenTerminalFeature } from './terminal/terminal-feature';
 import { ZenQuickInputFeature } from './quick-input/quick-input-feature';
 
 /**
@@ -44,6 +45,7 @@ export default class ZenPlugin extends Plugin {
     new ZenNoteSwitcherFeature(this).load();
     new ZenFileRevealFeature(this).load();
     new ZenQuickInputFeature(this).load();
+    new ZenTerminalFeature(this).load();
   }
 
   private applyZenStyles() {

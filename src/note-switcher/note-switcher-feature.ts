@@ -3,6 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { MarkdownView, Notice, Platform, Plugin, TFile, type App, type Command, type WorkspaceLeaf } from 'obsidian';
 import { getSessionStore, type NoteDirection, type NoteSwitcherStore } from './store';
 import { NOTE_SWITCHER_VIEW, NoteSwitcherView } from './view';
+import { TERMINAL_VIEW } from '../terminal/view-type';
 import { NotePositions } from './note-positions';
 
 export class ZenNoteSwitcherFeature {
@@ -81,6 +82,10 @@ export class ZenNoteSwitcherFeature {
     const close: typeof original = (checking) => {
       const { workspace } = app;
       const active = workspace.activeLeaf;
+      if (active?.getViewState().type === TERMINAL_VIEW) {
+        if (!checking) active.detach();
+        return true;
+      }
       const root = active?.getRoot();
       const leaf = root === workspace.leftSplit || root === workspace.rightSplit
         ? workspace.getMostRecentLeaf(workspace.rootSplit) : active;

@@ -17,7 +17,8 @@ if (!existsSync(join(VAULT, '.obsidian'))) {
 }
 
 mkdirSync(pluginDir, { recursive: true });
-for (const file of ['main.js', 'manifest.json', 'styles.css']) {
+copyFileSync(join(root, 'scripts', 'zen-pty.py'), join(pluginDir, 'zen-pty.py'));
+for (const file of ['manifest.json', 'styles.css', 'main.js']) {
   copyFileSync(join(root, file), join(pluginDir, file));
 }
 console.log(`[install] copied to ${pluginDir}`);

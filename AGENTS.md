@@ -71,3 +71,8 @@ npm run deploy
 - [x] 发布功能（移植自 obsidian-publish-everywhere）：KMS/Confluence、飞书、Notion、GitHub、小红书，命令 `发布到KMS/飞书/Notion/GitHub/小红书`、`🚀 一键发布到所有平台`、复制富文本
 - [x] 正文宽度放宽到视口 2/3：`zen-wide-content`
 - [x] 日记（src/diary/）：快捷键 Option+Shift+D 新建/打开今日日记，路径 `个人/日记与回忆/日记/YYYY/YYYY-MM/YYYY-MM-DD 周三 日记.md`（中文星期），自动建年/月文件夹，空白无模板
+
+## 右侧终端（macOS）
+
+- 右侧原生终端页签或命令「打开侧栏终端」进入。首次显示时，以当前笔记所在文件夹（无笔记时为 vault 根目录）启动真实交互式登录 shell。终端页签共享同一个会话；切换笔记不执行 `cd`，隐藏侧栏不停止进程。插件卸载、热重载或退出 Obsidian 会终止会话。
+- `src/terminal/` 使用 xterm.js、WebGL 渲染（不可用时回退）和 macOS `/usr/bin/python3` 的 PTY 桥 `scripts/zen-pty.py`。部署时先复制桥，再复制触发热重载的 main.js。只读取 Ghostty 的外观配置，不执行配置命令；`@` 文件搜索由运行中的 CLI 提供。
