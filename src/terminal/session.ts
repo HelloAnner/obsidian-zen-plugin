@@ -1,6 +1,5 @@
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import { WebglAddon } from '@xterm/addon-webgl';
 import xtermCss from '@xterm/xterm/css/xterm.css';
 import { FileSystemAdapter, Notice, type Plugin } from 'obsidian';
 import { dirname, join } from 'path';
@@ -25,15 +24,10 @@ export class TerminalSession {
     this.helper = adapter.getFullPath(join(plugin.manifest.dir, 'zen-pty.py'));
     this.surface = host.createDiv({ cls: 'zen-terminal-surface' });
     this.surface.createEl('style', { text: xtermCss });
-    this.term = new Terminal(terminalAppearance());
+    this.term = new Terminal(terminalAppearance(this.surface));
     this.surface.style.backgroundColor = this.term.options.theme.background;
     this.term.loadAddon(this.fit);
     this.term.open(this.surface);
-    try {
-      const gpu = new WebglAddon();
-      gpu.onContextLoss(() => gpu.dispose());
-      this.term.loadAddon(gpu);
-    } catch { /* xterm keeps its DOM renderer when WebGL2 is unavailable. */ }
     this.term.onData(data => {
       if (this.pty) this.send(data);
       else if (data === '\r') this.start();

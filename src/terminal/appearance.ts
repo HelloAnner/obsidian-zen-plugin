@@ -18,7 +18,7 @@ const colors = { background: 'background', foreground: 'foreground', 'cursor-col
   'cursor-text': 'cursorAccent', 'selection-background': 'selectionBackground', 'selection-foreground': 'selectionForeground' } as const;
 
 // Only import display settings; Ghostty config can also contain executable commands.
-export function terminalAppearance(): ITerminalOptions {
+export function terminalAppearance(surface: HTMLElement): ITerminalOptions {
   const config = entries(join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'ghostty/config'));
   const settings = Object.fromEntries(config);
   const name = settings.theme;
@@ -30,11 +30,10 @@ export function terminalAppearance(): ITerminalOptions {
       if (match && palette[+match[1]]) theme[palette[+match[1]]] = match[2];
     } else if (Object.prototype.hasOwnProperty.call(colors, key) && /^#[a-f\d]{6}$/i.test(value)) theme[colors[key]] = value;
   }
-  const size = Number(settings['font-size']);
-  const height = /^([\d.]+)%$/.exec(settings['adjust-cell-height'] || '');
+  const size = parseFloat(surface.ownerDocument.defaultView.getComputedStyle(surface).fontSize);
   return { theme, fontFamily: `${JSON.stringify(settings['font-family'] || 'Menlo')}, monospace`,
-    fontSize: size > 0 && size < 80 ? Math.round(size * 96 / 72) : 15,
-    lineHeight: height ? Math.min(2, 1 + Number(height[1]) / 100) : 1,
+    fontSize: size > 0 ? size : 14,
+    lineHeight: 1.15,
     cursorBlink: settings['cursor-style-blink'] !== 'false',
     cursorStyle: settings['cursor-style'] === 'bar' ? 'bar' : settings['cursor-style'] === 'underline' ? 'underline' : 'block',
     macOptionIsMeta: settings['macos-option-as-alt'] !== 'false', scrollback: 10000 };

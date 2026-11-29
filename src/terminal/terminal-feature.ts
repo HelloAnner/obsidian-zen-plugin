@@ -47,14 +47,28 @@ export class ZenTerminalFeature {
       hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'j' }],
       callback: () => { void this.show(true); },
     });
-    workspace.onLayoutReady(() => { if (!this.disposed) void this.show(false); });
+    workspace.onLayoutReady(() => {
+      if (this.disposed) return;
+      this.plugin.registerEvent(workspace.on('layout-change', () => this.singleLeaf()));
+      void this.show(false);
+    });
     this.plugin.register(() => { this.disposed = true; this.session?.dispose(); });
+  }
+  private singleLeaf(): WorkspaceLeaf | undefined {
+    const { workspace } = this.plugin.app;
+    const leaves: WorkspaceLeaf[] = [];
+    workspace.iterateAllLeaves(leaf => {
+      if (leaf.getViewState().type === TERMINAL_VIEW) leaves.push(leaf);
+    });
+    const keep = leaves.find(leaf => leaf.getRoot() === workspace.rightSplit) ?? leaves[0];
+    for (const leaf of leaves) if (leaf !== keep) leaf.detach();
+    return keep;
   }
   private async show(focus: boolean): Promise<void> {
     const { workspace } = this.plugin.app;
     try {
       this.opening ??= (async () => {
-        const existing = workspace.getLeavesOfType(TERMINAL_VIEW)[0];
+        const existing = this.singleLeaf();
         if (existing) return existing;
         const leaf = workspace.getRightLeaf(false);
         if (!leaf) throw new Error('找不到右侧边栏');

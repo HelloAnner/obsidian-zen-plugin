@@ -74,5 +74,5 @@ npm run deploy
 
 ## 右侧终端（macOS）
 
-- 右侧原生终端页签或命令「打开侧栏终端」进入。首次显示时，以当前笔记所在文件夹（无笔记时为 vault 根目录）启动真实交互式登录 shell。终端页签共享同一个会话；切换笔记不执行 `cd`，隐藏侧栏不停止进程。插件卸载、热重载或退出 Obsidian 会终止会话。
-- `src/terminal/` 使用 xterm.js、WebGL 渲染（不可用时回退）和 macOS `/usr/bin/python3` 的 PTY 桥 `scripts/zen-pty.py`。部署时先复制桥，再复制触发热重载的 main.js。只读取 Ghostty 的外观配置，不执行配置命令；`@` 文件搜索由运行中的 CLI 提供。
+- 右侧原生终端页签或命令「打开侧栏终端」进入。首次显示时，以当前笔记所在文件夹（无笔记时为 vault 根目录）启动真实交互式登录 shell。仅保留一个终端页签和一个会话；切换笔记不执行 `cd`，隐藏侧栏不停止进程。插件卸载、热重载或退出 Obsidian 会终止会话。
+- `src/terminal/` 使用 xterm.js、原生 DOM 文本渲染（字号与侧栏一致，字体保留 Ghostty 等宽配置）和 macOS `/usr/bin/python3` 的 PTY 桥 `scripts/zen-pty.py`。部署时先复制桥，再复制触发热重载的 main.js。只读取 Ghostty 的外观配置，不执行配置命令；`@` 文件搜索由运行中的 CLI 提供。
