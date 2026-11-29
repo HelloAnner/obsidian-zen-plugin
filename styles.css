@@ -258,7 +258,7 @@ body.zen-ink u.zen-wavy,
 body.zen-ink .markdown-preview-view u.zen-wavy {
   text-decoration-line: underline !important;
   text-decoration-style: wavy !important;
-  text-decoration-color: var(--zen-ink, #151515) !important;
+  text-decoration-color: var(--color-red, #e53935) !important;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
   text-decoration-skip-ink: none;
