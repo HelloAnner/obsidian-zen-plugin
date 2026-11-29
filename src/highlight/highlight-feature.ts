@@ -1,7 +1,7 @@
 import { Editor, MarkdownView, Notice, Plugin } from 'obsidian';
 
 /**
- * Zen 文字标注（马克笔/波浪线/删除线）
+ * Zen 文字标注（马克笔/直下划线/波浪线/删除线）
  *  - Cmd+Shift+H：==高亮==（马克笔黄底）
  *  - Cmd+Shift+U：<u class="zen-wavy">波浪下划线</u>
  *  - Cmd+Shift+D：~~删除线~~
@@ -16,6 +16,7 @@ export class ZenHighlightFeature {
 
   load(): void {
     this.registerCommand('toggle-marker-highlight', '切换马克笔高亮', 'h', '==', '==');
+    this.registerCommand('toggle-solid-underline', '切换红色直下划线', 'l', '<u class="zen-solid">', '</u>');
     this.registerCommand('toggle-wavy-underline', '切换波浪下划线', 'u', '<u class="zen-wavy">', '</u>');
     this.registerCommand('toggle-strikethrough', '切换删除线', 'd', '~~', '~~');
   }
@@ -56,8 +57,8 @@ export class ZenHighlightFeature {
       from.ch >= open.length ? editor.getRange({ line: from.line, ch: from.ch - open.length }, from) : '';
     const after = editor.getRange(to, { line: to.line, ch: to.ch + close.length });
     if (before === open && after === close) {
-      editor.replaceRange('', { line: from.line, ch: from.ch - open.length }, from);
-      editor.replaceRange('', to, { line: to.line, ch: to.ch + close.length });
+      editor.replaceRange(selection, { line: from.line, ch: from.ch - open.length },
+        { line: to.line, ch: to.ch + close.length });
       return;
     }
 
