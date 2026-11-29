@@ -2,7 +2,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import xtermCss from '@xterm/xterm/css/xterm.css';
 import { FileSystemAdapter, Notice, type Plugin } from 'obsidian';
-import { dirname, join } from 'path';
+import { join } from 'path';
 import { terminalAppearance } from './appearance';
 import { PtySession } from './pty';
 
@@ -19,8 +19,7 @@ export class TerminalSession {
   constructor(plugin: Plugin, host: HTMLElement) {
     const adapter = plugin.app.vault.adapter;
     if (!(adapter instanceof FileSystemAdapter) || !plugin.manifest.dir) throw new Error('终端需要本地笔记库');
-    const file = plugin.app.workspace.getActiveFile();
-    this.cwd = file ? dirname(adapter.getFullPath(file.path)) : adapter.getBasePath();
+    this.cwd = adapter.getBasePath();
     this.helper = adapter.getFullPath(join(plugin.manifest.dir, 'zen-pty.py'));
     this.surface = host.createDiv({ cls: 'zen-terminal-surface' });
     this.surface.createEl('style', { text: xtermCss });
