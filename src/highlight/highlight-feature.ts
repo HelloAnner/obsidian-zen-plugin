@@ -5,6 +5,7 @@ import { Editor, MarkdownView, Notice, Plugin } from 'obsidian';
  *  - Cmd+Shift+H：==高亮==（马克笔黄底）
  *  - Cmd+Shift+U：<u class="zen-wavy">波浪下划线</u>
  *  - Cmd+Shift+D：~~删除线~~
+ * KMS 不加载本地 CSS。新增或修改标注时，须同步适配 publish/confluence/markdown-to-confluence.ts 并验证发布格式。
  * 均为切换式：已包裹则取消包裹。
  */
 export class ZenHighlightFeature {

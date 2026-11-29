@@ -1,4 +1,6 @@
 import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
+import type { Root } from 'hast';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkRehype from 'remark-rehype';
@@ -14,7 +16,7 @@ export class ConfluenceMarkdownConverter {
 		content = preProcessFolding(content);
 		content = preProcessCallouts(content);
 
-		const html = await markdownToHtml(content);
+		const html = String(await htmlProcessor.process(content));
 		let result = html;
 		result = postProcessCodeBlocks(result);
 		result = postProcessLinks(result);
@@ -30,17 +32,25 @@ export class ConfluenceMarkdownConverter {
 	}
 }
 
-async function markdownToHtml(markdown: string): Promise<string> {
-	const processor = unified()
-		.use(remarkParse)
-		.use(remarkGfm)
-		.use(remarkRehype, { allowDangerousHtml: true })
-		.use(rehypeRaw)
-		.use(rehypeStringify, { allowDangerousHtml: true });
-
-	const file = await processor.process(markdown);
-	return String(file);
+// KMS 不加载插件的 styles.css；标注必须在生成 storage HTML 时转换为独立样式。
+function kmsUnderlines() {
+	return (tree: Root) => visit(tree, 'element', node => {
+		if (node.tagName !== 'u') return;
+		const classes = node.properties.className;
+		if (!Array.isArray(classes)) return;
+		const style = classes.includes('zen-wavy') ? 'wavy' : classes.includes('zen-solid') ? 'solid' : null;
+		if (!style) return;
+		node.properties.style = `${node.properties.style || ''};text-decoration: underline ${style} #e53935;`.replace(/^;/, '');
+	});
 }
+
+const htmlProcessor = unified()
+	.use(remarkParse)
+	.use(remarkGfm)
+	.use(remarkRehype, { allowDangerousHtml: true })
+	.use(rehypeRaw)
+	.use(kmsUnderlines)
+	.use(rehypeStringify, { allowDangerousHtml: true });
 
 function stripFrontMatter(content: string): string {
 	const normalized = content.replace(/\r\n/g, '\n');
@@ -289,13 +299,7 @@ function mapCalloutMacro(calloutType: string): { macroName: string; defaultTitle
 function markdownToHtmlSyncBestEffort(markdown: string): string {
 	// 同步降级：fold 内内容只需要尽量转为 HTML（避免在 replace 回调里 await）
 	// 这里使用最小化处理：只做一次基础转换，不做前置预处理/后置宏替换
-	const processor = unified()
-		.use(remarkParse)
-		.use(remarkGfm)
-		.use(remarkRehype, { allowDangerousHtml: true })
-		.use(rehypeRaw)
-		.use(rehypeStringify, { allowDangerousHtml: true });
-	return String(processor.processSync(markdown));
+	return String(htmlProcessor.processSync(markdown));
 }
 
 function postProcessCodeBlocks(content: string): string {
