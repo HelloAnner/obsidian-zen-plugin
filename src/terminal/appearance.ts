@@ -1,7 +1,7 @@
 import type { ITerminalOptions, ITheme } from '@xterm/xterm';
 import { readFileSync } from 'fs';
 import { homedir } from 'os';
-import { basename, join } from 'path';
+import { join } from 'path';
 
 function entries(path: string): [string, string][] {
   try {
@@ -12,26 +12,32 @@ function entries(path: string): [string, string][] {
   } catch { return []; }
 }
 
-const palette = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
-  'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'] as const;
-const colors = { background: 'background', foreground: 'foreground', 'cursor-color': 'cursor',
-  'cursor-text': 'cursorAccent', 'selection-background': 'selectionBackground', 'selection-foreground': 'selectionForeground' } as const;
+export function obsidianTheme(surface: HTMLElement): ITheme {
+  const probe = surface.ownerDocument.createElement('span');
+  probe.hidden = true;
+  surface.appendChild(probe);
+  const computed = surface.ownerDocument.defaultView.getComputedStyle(probe);
+  const color = (token: string) => {
+    probe.style.color = `var(--${token})`;
+    return computed.color;
+  };
+  try {
+    const theme: ITheme = { background: color('background-secondary'), foreground: color('text-normal'),
+      cursor: color('interactive-accent'), cursorAccent: color('text-on-accent'), selectionBackground: color('text-selection'),
+      black: color('color-base-100'), brightBlack: color('text-muted'), white: color('color-base-00'), brightWhite: color('color-base-10') };
+    for (const [key, bright, token] of [['red', 'brightRed', 'red'], ['green', 'brightGreen', 'green'],
+      ['yellow', 'brightYellow', 'yellow'], ['blue', 'brightBlue', 'blue'], ['magenta', 'brightMagenta', 'purple'],
+      ['cyan', 'brightCyan', 'cyan']] as const) theme[key] = theme[bright] = color(`color-${token}`);
+    return theme;
+  } finally { probe.remove(); }
+}
 
 // Only import display settings; Ghostty config can also contain executable commands.
 export function terminalAppearance(surface: HTMLElement): ITerminalOptions {
   const config = entries(join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'ghostty/config'));
   const settings = Object.fromEntries(config);
-  const name = settings.theme;
-  const theme: ITheme = { background: '#151515', foreground: '#eeeeee' };
-  const bundled = name && basename(name) === name ? entries(join('/Applications/Ghostty.app/Contents/Resources/ghostty/themes', name)) : [];
-  for (const [key, value] of [...bundled, ...config]) {
-    if (key === 'palette') {
-      const match = /^(\d+)=(#[a-f\d]{6})$/i.exec(value);
-      if (match && palette[+match[1]]) theme[palette[+match[1]]] = match[2];
-    } else if (Object.prototype.hasOwnProperty.call(colors, key) && /^#[a-f\d]{6}$/i.test(value)) theme[colors[key]] = value;
-  }
   const size = parseFloat(surface.ownerDocument.defaultView.getComputedStyle(surface).fontSize);
-  return { theme, fontFamily: `${JSON.stringify(settings['font-family'] || 'Menlo')}, monospace`,
+  return { theme: obsidianTheme(surface), fontFamily: `${JSON.stringify(settings['font-family'] || 'Menlo')}, monospace`,
     fontSize: size > 0 ? size : 14,
     lineHeight: 1.15,
     cursorBlink: settings['cursor-style-blink'] !== 'false',

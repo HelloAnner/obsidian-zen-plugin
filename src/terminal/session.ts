@@ -3,7 +3,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import xtermCss from '@xterm/xterm/css/xterm.css';
 import { FileSystemAdapter, Notice, type Plugin } from 'obsidian';
 import { join } from 'path';
-import { terminalAppearance } from './appearance';
+import { obsidianTheme, terminalAppearance } from './appearance';
 import { PtySession } from './pty';
 
 /** One screen buffer and one PTY per plugin, not per note or workspace leaf. */
@@ -24,7 +24,9 @@ export class TerminalSession {
     this.surface = host.createDiv({ cls: 'zen-terminal-surface' });
     this.surface.createEl('style', { text: xtermCss });
     this.term = new Terminal(terminalAppearance(this.surface));
-    this.surface.style.backgroundColor = this.term.options.theme.background;
+    plugin.registerEvent(plugin.app.workspace.on('css-change', () => {
+      if (!this.disposed && this.surface.isConnected) this.term.options.theme = obsidianTheme(this.surface);
+    }));
     this.term.loadAddon(this.fit);
     this.term.open(this.surface);
     this.term.onData(data => {
@@ -50,7 +52,10 @@ export class TerminalSession {
   }
 
   mount(host: HTMLElement): void {
-    if (this.surface.parentElement !== host) host.appendChild(this.surface);
+    if (this.surface.parentElement !== host) {
+      host.appendChild(this.surface);
+      this.term.options.theme = obsidianTheme(this.surface);
+    }
     this.fit.fit();
   }
   focus(): void { this.term.focus(); }
