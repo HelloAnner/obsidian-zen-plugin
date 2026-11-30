@@ -4,6 +4,7 @@ import type { Writable } from 'stream';
 interface PtyOptions {
   helper: string;
   cwd: string;
+  notePath: string;
   cols: number;
   rows: number;
   output: (data: Buffer, done: () => void) => void;
@@ -28,7 +29,7 @@ export class PtySession {
   constructor(options: PtyOptions) {
     const child = this.child = spawn('/usr/bin/python3', [
       '-I', '-u', options.helper, String(dimension(options.cols)), String(dimension(options.rows)),
-    ], { cwd: options.cwd, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] as const });
+    ], { cwd: options.cwd, env: { ...process.env, ZEN_NOTE_PATH: options.notePath }, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] as const });
     this.control = child.stdio[3] as Writable;
     let diagnostic = '';
     child.stderr.on('data', (chunk: Buffer) => {

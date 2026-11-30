@@ -1,12 +1,12 @@
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import xtermCss from '@xterm/xterm/css/xterm.css';
-import { FileSystemAdapter, Notice, type Plugin } from 'obsidian';
+import { FileSystemAdapter, Notice, type Plugin, type TFile } from 'obsidian';
 import { join } from 'path';
 import { obsidianTheme, terminalAppearance } from './appearance';
 import { PtySession } from './pty';
 
-/** One screen buffer and one PTY per plugin, not per note or workspace leaf. */
+/** Detached sessions continue consuming PTY output without occupying the sidebar. */
 export class TerminalSession {
   private term: Terminal;
   private fit = new FitAddon();
@@ -16,7 +16,7 @@ export class TerminalSession {
   private helper: string;
   private disposed = false;
 
-  constructor(plugin: Plugin, host: HTMLElement) {
+  constructor(plugin: Plugin, host: HTMLElement, private file: TFile, private touch: () => void) {
     const adapter = plugin.app.vault.adapter;
     if (!(adapter instanceof FileSystemAdapter) || !plugin.manifest.dir) throw new Error('终端需要本地笔记库');
     this.cwd = adapter.getBasePath();
@@ -24,9 +24,6 @@ export class TerminalSession {
     this.surface = host.createDiv({ cls: 'zen-terminal-surface' });
     this.surface.createEl('style', { text: xtermCss });
     this.term = new Terminal(terminalAppearance(this.surface));
-    plugin.registerEvent(plugin.app.workspace.on('css-change', () => {
-      if (!this.disposed && this.surface.isConnected) this.term.options.theme = obsidianTheme(this.surface);
-    }));
     this.term.loadAddon(this.fit);
     this.term.open(this.surface);
     this.term.onData(data => {
@@ -58,8 +55,11 @@ export class TerminalSession {
     }
     this.fit.fit();
   }
-  focus(): void { this.term.focus(); }
+  unmount(): void { if (!this.disposed) { this.term.blur(); this.surface.remove(); } }
+  themeChanged(): void { if (!this.disposed && this.surface.isConnected) this.term.options.theme = obsidianTheme(this.surface); }
+  focus(): void { this.touch(); this.term.focus(); }
   private send(data: string | Buffer): void {
+    this.touch();
     try { this.pty?.write(data); }
     catch (error) { new Notice(`无法发送终端输入：${error}`); }
   }
@@ -72,6 +72,7 @@ export class TerminalSession {
     };
     try {
       this.pty = new PtySession({ helper: this.helper, cwd: this.cwd, cols: this.term.cols, rows: this.term.rows,
+        notePath: join(this.cwd, this.file.path),
         output: (data, done) => this.term.write(data, done), exit });
     } catch (error) { exit(String(error)); }
   }

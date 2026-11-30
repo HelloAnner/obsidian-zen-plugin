@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 const temporary = await mkdtemp(join(tmpdir(), 'zen-test-'));
 try {
-  const tests = ['file-tree-navigation', 'markdown-to-confluence'];
+  const tests = ['file-tree-navigation', 'markdown-to-confluence', 'note-sessions'];
   await build({
     entryPoints: tests.map(name => fileURLToPath(new URL(`../tests/${name}.test.ts`, import.meta.url))),
     bundle: true, platform: 'node', target: 'node18', format: 'cjs', outdir: temporary, outExtension: { '.js': '.cjs' },

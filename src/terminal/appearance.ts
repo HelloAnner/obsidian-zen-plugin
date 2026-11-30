@@ -42,5 +42,5 @@ export function terminalAppearance(surface: HTMLElement): ITerminalOptions {
     lineHeight: 1.15,
     cursorBlink: settings['cursor-style-blink'] !== 'false',
     cursorStyle: settings['cursor-style'] === 'bar' ? 'bar' : settings['cursor-style'] === 'underline' ? 'underline' : 'block',
-    macOptionIsMeta: settings['macos-option-as-alt'] !== 'false', scrollback: 10000 };
+    macOptionIsMeta: settings['macos-option-as-alt'] !== 'false', scrollback: 3000 };
 }
