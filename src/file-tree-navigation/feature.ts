@@ -20,6 +20,15 @@ export class FileTreeNavigation {
         callback: () => this.navigate(direction),
       });
     }
+    // xterm consumes Option+arrows before Obsidian's bubbling keymap.
+    this.plugin.registerDomEvent(window, 'keydown', event => {
+      if (event.defaultPrevented || event.isComposing || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey
+        || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+      if (!(event.target instanceof Element) || !event.target.closest('.zen-terminal-host')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.navigate(event.key === 'ArrowUp' ? -1 : 1);
+    }, true);
     // CodeMirror normally reserves Option+arrows for cursor movement. Consume
     // these before its default keymap; a native command that already handled an
     // event sets defaultPrevented, so the same key never navigates twice.
@@ -56,14 +65,12 @@ export class FileTreeNavigation {
     const close: typeof original = (checking) => {
       const { workspace } = app;
       const active = workspace.activeLeaf;
-      if (active?.getViewState().type === TERMINAL_VIEW) {
-        if (!checking) active.detach();
-        return true;
-      }
+      const fromTerminal = active?.getViewState().type === TERMINAL_VIEW;
       const root = active?.getRoot();
-      const leaf = root === workspace.leftSplit || root === workspace.rightSplit
+      const leaf = fromTerminal || root === workspace.leftSplit || root === workspace.rightSplit
         ? workspace.getMostRecentLeaf(workspace.rootSplit) : active;
       const file = leaf?.view instanceof MarkdownView ? leaf.view.file : null;
+      if (!file && fromTerminal) return false;
       if (this.disposed || !file) return original.call(command, checking);
       if (!checking) {
         this.enqueue(async () => {
@@ -84,7 +91,6 @@ export class FileTreeNavigation {
   private navigate(direction: -1 | 1): void {
     this.enqueue(async () => {
       const { workspace } = this.plugin.app;
-      if (workspace.activeLeaf?.getViewState().type === TERMINAL_VIEW) return;
       const leaf = workspace.getMostRecentLeaf(workspace.rootSplit);
       const path = leaf?.view instanceof MarkdownView ? leaf.view.file?.path : undefined;
       const target = this.target(path, direction);

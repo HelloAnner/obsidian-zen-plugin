@@ -34,7 +34,7 @@ export class TerminalSession {
     this.term.onResize(({ cols, rows }) => this.pty?.resize(cols, rows));
     this.term.attachCustomKeyEventHandler(event => {
       // Let the browser/xterm handle typing, IME, paste and Ctrl+C; don't let
-      // Obsidian's bubbling hotkeys also interpret Option+arrows as note changes.
+      // unrelated Obsidian hotkeys also process the shell's keystrokes.
       event.stopPropagation();
       if (event.type === 'keydown' && !event.isComposing && event.key === 'Enter'
         && !event.altKey && !event.metaKey && event.ctrlKey !== event.shiftKey) {
