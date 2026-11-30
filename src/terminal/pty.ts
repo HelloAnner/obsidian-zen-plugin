@@ -24,7 +24,6 @@ export class PtySession {
   private disposed = false;
   private pendingSize?: Buffer;
   private resizing = false;
-  private releaseOutput?: () => void;
 
   constructor(options: PtyOptions) {
     const child = this.child = spawn('/usr/bin/python3', [
@@ -39,18 +38,22 @@ export class PtySession {
     child.on('error', (error) => { failure = error.message; });
     // The helper can close these while the last input or resize is in flight.
     for (const pipe of [child.stdin, this.control]) pipe.on('error', () => this.dispose());
-    const outputFinished = (async () => {
-      for await (const chunk of child.stdout) {
-        if (this.disposed) break;
-        await new Promise<void>((resolve) => {
-          this.releaseOutput = resolve;
-          options.output(chunk as Buffer, resolve);
+    // Small terminal queries and their replies must flow independently of paint callbacks.
+    // Apply backpressure only when xterm has a sizeable backlog.
+    let queued = 0;
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (this.disposed) return;
+      queued += chunk.length;
+      if (queued >= 256 * 1024) child.stdout.pause();
+      try {
+        options.output(chunk, () => {
+          queued -= chunk.length;
+          if (!this.disposed && queued < 64 * 1024 && child.stdout.isPaused()) child.stdout.resume();
         });
-        this.releaseOutput = undefined;
-      }
-    })().catch((error: Error) => { failure = error.message; this.dispose(); });
-    child.once('close', async (code, signal) => {
-      await outputFinished;
+      } catch (error) { failure = String(error); this.dispose(); }
+    });
+    child.stdout.on('error', (error) => { failure = error.message; this.dispose(); });
+    child.once('close', (code, signal) => {
       this.disposed = true;
       options.exit(failure || diagnostic.trim() || (signal ? `Shell terminated by ${signal}` : `Shell exited with code ${code}`));
     });
@@ -86,7 +89,6 @@ export class PtySession {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.releaseOutput?.();
     this.control.destroy(); // EOF on fd 3 requests shutdown even if the PTY is blocked.
     this.child.stdin.destroy();
     this.child.stdout.destroy();
