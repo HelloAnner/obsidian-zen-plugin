@@ -3,16 +3,19 @@ import { NoteSessions } from './note-sessions';
 import { TerminalSession } from './session';
 import { TERMINAL_VIEW } from './view-type';
 
+type Trigger = 'refresh' | 'note' | 'focus';
+
 class TerminalView extends ItemView {
   // Terminal key chords belong to the shell, not to Obsidian's global keymap.
   scope = new Scope();
   private frame = 0;
-  constructor(leaf: WorkspaceLeaf, private render: (host: HTMLElement, start: boolean) => void) { super(leaf); }
+  constructor(leaf: WorkspaceLeaf, private render: (host: HTMLElement, trigger: Trigger) => void) { super(leaf); }
   getViewType() { return TERMINAL_VIEW; }
   getDisplayText() { return '终端'; }
   getIcon() { return 'terminal'; }
-  refresh(start = false): void {
-    if (this.contentEl.clientWidth && this.contentEl.clientHeight) this.render(this.contentEl, start);
+  refresh(trigger: Trigger = 'refresh'): void {
+    if (this.leaf.getRoot() === this.app.workspace.rightSplit && this.app.workspace.rightSplit.collapsed) return;
+    if (this.contentEl.isShown() && this.contentEl.clientWidth && this.contentEl.clientHeight) this.render(this.contentEl, trigger);
   }
   async onOpen(): Promise<void> {
     this.contentEl.addClass('zen-terminal-host');
@@ -35,9 +38,9 @@ export class ZenTerminalFeature {
   load(): void {
     if (!Platform.isMacOS) return;
     const { workspace } = this.plugin.app;
-    this.plugin.registerView(TERMINAL_VIEW, leaf => new TerminalView(leaf, (host, start) => this.render(host, start)));
-    this.plugin.registerEvent(workspace.on('file-open', () => this.refresh()));
-    this.plugin.registerEvent(workspace.on('active-leaf-change', leaf => this.refresh(leaf?.view instanceof TerminalView)));
+    this.plugin.registerView(TERMINAL_VIEW, leaf => new TerminalView(leaf, (host, trigger) => this.render(host, trigger)));
+    this.plugin.registerEvent(workspace.on('file-open', file => { if (file) this.refresh('note'); else this.refresh(); }));
+    this.plugin.registerEvent(workspace.on('active-leaf-change', leaf => this.refresh(leaf?.view instanceof TerminalView ? 'focus' : 'refresh')));
     this.plugin.registerEvent(workspace.on('css-change', () => this.mounted?.themeChanged()));
     this.plugin.registerEvent(this.plugin.app.vault.on('delete', file => {
       if (file instanceof TFile) { this.sessions.remove(file); this.refresh(); }
@@ -55,30 +58,30 @@ export class ZenTerminalFeature {
     });
     this.plugin.register(() => { this.disposed = true; this.sessions.dispose(); this.mounted = undefined; });
   }
-  private refresh(start = false): void {
+  private refresh(trigger: Trigger = 'refresh'): void {
     if (this.disposed) return;
     const view = this.plugin.app.workspace.getLeavesOfType(TERMINAL_VIEW)[0]?.view;
-    if (view instanceof TerminalView) view.refresh(start);
+    if (view instanceof TerminalView) view.refresh(trigger);
   }
-  private render(host: HTMLElement, start: boolean): void {
+  private render(host: HTMLElement, trigger: Trigger): void {
     if (this.disposed) return;
     const { workspace } = this.plugin.app;
     const root = workspace.getMostRecentLeaf(workspace.rootSplit)?.view;
     const file = root instanceof MarkdownView ? root.file : null;
     const session = file && this.sessions.get(file);
     if (this.mounted && this.mounted !== session) { this.mounted.unmount(); this.mounted = undefined; }
-    if (file && (session || start)) {
+    if (file && (session || trigger !== 'refresh')) {
       host.querySelector('.zen-terminal-launch')?.remove();
       const current = session ?? this.sessions.open(file, touch => new TerminalSession(this.plugin, host, file, touch));
       current.mount(host);
-      if (this.mounted !== current || start) this.sessions.touch(file);
+      if (this.mounted !== current || trigger === 'focus') this.sessions.touch(file);
       this.mounted = current;
-      if (start) current.focus();
+      if (trigger === 'focus') current.focus();
     } else {
       let button = host.querySelector<HTMLButtonElement>('.zen-terminal-launch');
       if (!button) {
         button = host.createEl('button', { cls: 'zen-terminal-launch' });
-        button.onclick = () => this.refresh(true);
+        button.onclick = () => this.refresh('focus');
       }
       button.disabled = !file;
       button.textContent = file ? `打开「${file.basename}」的终端` : '请先打开一篇笔记';
@@ -109,7 +112,7 @@ export class ZenTerminalFeature {
       if (focus && !this.disposed) {
         await workspace.revealLeaf(leaf);
         workspace.setActiveLeaf(leaf, { focus: true });
-        if (leaf.view instanceof TerminalView) leaf.view.refresh(true);
+        if (leaf.view instanceof TerminalView) leaf.view.refresh('focus');
       }
     } catch (error) { if (!this.disposed) new Notice(`无法打开侧栏终端：${error}`); }
     finally { this.opening = undefined; }
