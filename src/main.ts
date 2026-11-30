@@ -10,7 +10,7 @@ import { ZenImageLightboxFeature } from './image-lightbox/image-lightbox-feature
 import { ZenHeadingNumbersFeature } from './heading-numbers/heading-numbers-feature';
 import { ZenHighlightFeature } from './highlight/highlight-feature';
 import { ZenOutlineFeature } from './outline/outline-feature';
-import { ZenNoteSwitcherFeature } from './note-switcher/note-switcher-feature';
+import { FileTreeNavigation } from './file-tree-navigation/feature';
 import { ZenFileRevealFeature } from './file-reveal/file-reveal-feature';
 import { ZenTerminalFeature } from './terminal/terminal-feature';
 import { ZenQuickInputFeature } from './quick-input/quick-input-feature';
@@ -42,7 +42,7 @@ export default class ZenPlugin extends Plugin {
     new ZenHeadingNumbersFeature(this).load();
     new ZenHighlightFeature(this).load();
     new ZenOutlineFeature(this).load();
-    new ZenNoteSwitcherFeature(this).load();
+    new FileTreeNavigation(this).load();
     new ZenFileRevealFeature(this).load();
     new ZenQuickInputFeature(this).load();
     new ZenTerminalFeature(this).load();

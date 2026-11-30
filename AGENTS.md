@@ -35,7 +35,7 @@ npm run deploy
 
 - `src/main.ts` — 插件入口（Plugin 子类）：界面定制 + 热重载 + 挂载各 feature
 - `src/file-reveal/` — 当前笔记行完整可见时保留左侧文件树滚动位置；否则使用原生虚拟树展开祖先目录，按最近边缘滚动到可见，不强制居中、不抢编辑器焦点。
-- `src/note-switcher/` — 会话内固定顺序笔记列表：独立状态模型、原生 ItemView、事件与快捷键控制；页签布局复用 Obsidian 原生拖拽分栏，不自行实现停靠布局。
+- `src/file-tree-navigation/` — 按左侧文件树的原生顺序和展开状态导航，不记录阅读历史。
 - `src/publish/` — 发布功能模块（移植自 obsidian-publish-everywhere，已改名 ZenPublishFeature）
   - `publish-feature.ts` — 模块入口，通过 shim（app/addCommand/loadData…）挂在 ZenPlugin 上
   - `settings.ts` — 设置页（ZenPublishSettingTab）
@@ -55,15 +55,12 @@ npm run deploy
 - 大功能按 `src/<feature>/` 独立目录组织，入口只负责挂载
 - `main.js` 为构建产物，不提交；本地通过 deploy 生成
 
-## 笔记切换列表约定
+## 文件树导航约定
 
-- 列表仅存内存；新打开的 Markdown 笔记追加末尾，已存在的笔记只更新当前指针，不改变用户顺序。
-- 列表使用紧凑纯标题样式，不显示编号、工具栏或说明文字；长按拖动排序使用 SortableJS，悬停或键盘聚焦时才显示移除按钮。
-- 列表中的移除操作仅移除条目，严禁删除笔记文件；`Cmd + W` 等同移除当前条目，自动打开列表下一篇（末项回到首项），列表清空时保留正文；排序与当前选择分别维护。
-- `Option + ↑ / ↓` 按固定列表顺序切换，首尾循环；保留命令入口供用户自定义快捷键。每篇笔记分别保存内存中的原生视图状态和临时状态，切回时恢复模式、滚动位置与光标选区。
+- `Option + ↑ / ↓` 实时读取左侧文件树，跨展开目录按顺序循环，只切换 Markdown，跳过折叠目录、过滤项和附件。
+- `Cmd + W` 切到下一篇；若无其他可见笔记，关闭当前页，不删除文件。不创建最近阅读列表，不缓存每篇笔记的位置。
 - `Cmd + Shift + C` 复制当前笔记的系统绝对路径。
 - 快捷输入：`Ctrl + Enter` 在空行插入 `- [ ] `，非空行复用原生待办切换；`Option + Shift + C` 在光标处插入本地时间 `YYYY-MM-DD HH:mm:ss`。
-- 使用 Obsidian 原生视图页签，允许拖动到侧栏下半区或其他分栏；不能因单文档模式而误关闭该视图，也不能在切换笔记时重置用户停靠布局。
 
 ## 功能清单
 
