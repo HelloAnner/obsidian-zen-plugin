@@ -33,8 +33,12 @@ export class ConfluenceMarkdownConverter {
 }
 
 // KMS 不加载插件的 styles.css；标注必须在生成 storage HTML 时转换为独立样式。
-function kmsUnderlines() {
+function kmsInlineStyles() {
 	return (tree: Root) => visit(tree, 'element', node => {
+		if (node.tagName === 'a' && node.properties.href) {
+			node.properties.style = [node.properties.style, 'color: #3975ad'].filter(Boolean).join('; ');
+			return;
+		}
 		if (node.tagName !== 'u') return;
 		const classes = node.properties.className;
 		if (!Array.isArray(classes)) return;
@@ -49,7 +53,7 @@ const htmlProcessor = unified()
 	.use(remarkGfm)
 	.use(remarkRehype, { allowDangerousHtml: true })
 	.use(rehypeRaw)
-	.use(kmsUnderlines)
+	.use(kmsInlineStyles)
 	.use(rehypeStringify, { allowDangerousHtml: true });
 
 function stripFrontMatter(content: string): string {

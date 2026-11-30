@@ -86,7 +86,7 @@ body.zen-single-tab .inline-title {
   display: none !important;
 }
 
-/* Zen — 纸笔墨色：白底黑字，标题/加粗/高亮统一墨色加粗，链接黑色+下划线（字号间距不动） */
+/* Zen — 纸笔墨色：白底黑字，标题/加粗/高亮统一墨色加粗，链接蓝色+下划线（字号间距不动） */
 body.zen-ink .markdown-preview-view,
 body.zen-ink .markdown-source-view {
   --zen-ink: #151515;
@@ -101,10 +101,12 @@ body.zen-ink .markdown-source-view {
   --h4-color: var(--zen-ink);
   --h5-color: var(--zen-ink);
   --h6-color: var(--zen-ink);
-  --link-color: var(--zen-ink);
-  --link-color-hover: var(--zen-ink);
-  --link-external-color: var(--zen-ink);
-  --link-unresolved-color: var(--zen-ink);
+  --zen-link: #3975ad;
+  --link-color: var(--zen-link);
+  --link-color-hover: var(--zen-link);
+  --link-external-color-hover: var(--zen-link);
+  --link-external-color: var(--zen-link);
+  --link-unresolved-color: var(--zen-link);
   --text-highlight-bg: var(--zen-ink-marker);
   color: var(--zen-ink);
 }
@@ -112,6 +114,7 @@ body.zen-ink .markdown-source-view {
 body.zen-ink.theme-dark .markdown-preview-view,
 body.zen-ink.theme-dark .markdown-source-view {
   --zen-ink: #e8e2d5;
+  --zen-link: #91bff0;
   --zen-ink-marker: rgba(255, 213, 79, 0.3);
 }
 
@@ -190,10 +193,12 @@ body.zen-ink .markdown-source-view .cm-line:not(.HyperMD-codeblock) span {
   color: var(--zen-ink) !important;
 }
 
-/* 超链接：墨色 + 下划线 */
-body.zen-ink .markdown-preview-view a,
-body.zen-ink .markdown-source-view :is(.cm-link, .cm-url) {
-  color: var(--zen-ink);
+/* KMS 链接须同步使用可独立渲染的颜色，不依赖此样式表。 */
+body.zen-ink .markdown-preview-view a[href],
+body.zen-ink .markdown-preview-view a[href] :is(strong, b, em, i, code, span),
+body.zen-ink .markdown-source-view .cm-line:not(.HyperMD-codeblock) :is(a[href], .cm-link, .cm-url, .cm-hmd-internal-link),
+body.zen-ink .markdown-source-view .cm-line:not(.HyperMD-codeblock) :is(.cm-link, .cm-hmd-internal-link) span {
+  color: var(--zen-link) !important;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
