@@ -33,9 +33,14 @@ export class TerminalSession {
     this.term.onBinary(data => this.send(Buffer.from(data, 'latin1')));
     this.term.onResize(({ cols, rows }) => this.pty?.resize(cols, rows));
     this.term.attachCustomKeyEventHandler(event => {
-      // Let the browser/xterm handle typing, IME, paste and Ctrl+C; don't let
-      // unrelated Obsidian hotkeys also process the shell's keystrokes.
+      // Control chords belong to the PTY, not Obsidian's global hotkeys.
       event.stopPropagation();
+      if (event.type === 'keydown' && event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
+        && !event.isComposing && event.code === 'KeyC') {
+        event.preventDefault();
+        this.send('\x03');
+        return false;
+      }
       if (event.type === 'keydown' && !event.isComposing && event.key === 'Enter'
         && !event.altKey && !event.metaKey && event.ctrlKey !== event.shiftKey) {
         event.preventDefault();

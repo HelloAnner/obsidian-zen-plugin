@@ -51,6 +51,17 @@ export class ZenTerminalFeature {
       hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'j' }],
       callback: () => { void this.show(true); },
     });
+    this.plugin.addCommand({
+      id: 'restart-note-terminal', name: '重启当前笔记的侧栏终端',
+      callback: () => {
+        const root = workspace.getMostRecentLeaf(workspace.rootSplit)?.view;
+        const file = root instanceof MarkdownView ? root.file : null;
+        if (!file || !this.sessions.get(file)) { new Notice('当前笔记没有终端会话'); return; }
+        if (!window.confirm(`结束「${file.basename}」终端内的进程并重新打开？其他笔记的终端不受影响。`)) return;
+        this.sessions.remove(file);
+        void this.show(true);
+      },
+    });
     workspace.onLayoutReady(() => {
       if (this.disposed) return;
       this.plugin.registerEvent(workspace.on('layout-change', () => this.singleLeaf()));
