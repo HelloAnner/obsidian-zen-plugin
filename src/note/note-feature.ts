@@ -1,4 +1,4 @@
-import { normalizePath, Notice, Plugin, TAbstractFile, TFile } from 'obsidian';
+import { normalizePath, Notice, Plugin, Scope, TAbstractFile, TFile } from 'obsidian';
 import { join } from 'path';
 
 /**
@@ -18,6 +18,7 @@ export class ZenNoteFeature {
 
   load(): void {
     this.suppressRenamePrompt();
+    this.keepTreeRenameOpen();
     this.registerCreateCommand();
     this.registerCopyPathCommand();
 
@@ -29,6 +30,30 @@ export class ZenNoteFeature {
         this.startTreeInlineRename(file);
       })
     );
+  }
+
+  private keepTreeRenameOpen(): void {
+    let active: Scope | null = null;
+    const release = () => {
+      if (active) this.app.keymap.popScope(active);
+      active = null;
+    };
+    this.plugin.register(release);
+    this.plugin.registerDomEvent(document, 'focusin', ({ target }) => {
+      release();
+      if (!(target instanceof HTMLElement) || !target.closest('.nav-file-title') ||
+          !(target.matches('.zen-tree-rename-input') || target.isContentEditable)) return;
+
+      // 文件树的快捷键先于 DOM keydown 执行；在编辑期间保留原生 Escape，只覆盖 Enter。
+      const explorer = this.app.workspace.getLeavesOfType('file-explorer')
+        .find(leaf => leaf.view.containerEl.contains(target))?.view as { fileRenameScope?: Scope } | undefined;
+      active = new Scope(target.isContentEditable ? explorer?.fileRenameScope : undefined);
+      active.register(null, 'Enter', event => {
+        if (!event.isComposing && event.keyCode !== 229) event.preventDefault();
+      });
+      this.app.keymap.pushScope(active);
+      target.addEventListener('blur', release, { once: true });
+    });
   }
 
   /** Cmd+Shift+C：复制当前笔记的系统绝对路径 */
@@ -129,8 +154,7 @@ export class ZenNoteFeature {
     };
 
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') settle(true);
-      else if (e.key === 'Escape') settle(false);
+      if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) settle(false);
       e.stopPropagation();
     });
     input.addEventListener('blur', () => settle(true));
