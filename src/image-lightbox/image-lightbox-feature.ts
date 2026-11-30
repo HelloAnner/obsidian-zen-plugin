@@ -19,6 +19,7 @@ export class ZenImageLightboxFeature {
       if (!target.closest('.markdown-preview-view, .markdown-source-view')) return;
       e.preventDefault();
       e.stopPropagation();
+      if (document.querySelector('.zen-lightbox-modal')) return;
       new ImageLightboxModal(this.app, target.src, target.alt).open();
     }, true);
   }
