@@ -11,7 +11,7 @@ import { Debug } from './debug';
 import { CallbackPublishQueue, PublishTask } from './publish-queue';
 import { ConfluenceClient } from './confluence/confluence-client';
 import { ConfluencePublisher } from './confluence/confluence-publisher';
-import { replaceBareKmsLinks, replaceWikiLinksWithKmsUrl } from './confluence/kms-link-utils';
+import { replaceBareKmsLinks, replaceNoteLinksForKms } from './confluence/kms-link-utils';
 import { GitHubPublisher } from './github/github-publisher';
 import { XiaohongshuPublisher } from './xiaohongshu/xiaohongshu-publisher';
 
@@ -748,9 +748,18 @@ export class ZenPublishFeature {
 
 	private async prepareConfluenceContentForFile(file: TFile, client: ConfluenceClient): Promise<string> {
 		const rawContent = await this.app.vault.read(file);
-		const prepared = await this.prepareConfluencePublishContent(rawContent, client);
-		await this.tryUpdateKmsLinksInNote(file, rawContent, prepared.updatedContent);
-		return prepared.publishContent;
+		const refs = this.app.metadataCache.getFileCache(file)?.links ?? [];
+		const content = replaceNoteLinksForKms(rawContent, refs, path => {
+			const dest = this.app.metadataCache.getFirstLinkpathDest(path, file.path);
+			if (dest && dest.extension.toLowerCase() !== 'md') return undefined;
+			if (!dest && /\.[^./]+$/.test(path) && !/\.md$/i.test(path)) return undefined;
+			return dest ? this.normalizeKmsUrl(this.app.metadataCache.getFileCache(dest)?.frontmatter?.kms_url) : null;
+		});
+		const split = this.splitFrontmatterContent(content);
+		const titleCache = new Map<string, string | null>();
+		const result = await replaceBareKmsLinks(split.body, (pageId, url) =>
+			this.resolveKmsTitleWithCache(pageId, url, client, titleCache));
+		return split.frontmatter + result.content;
 	}
 
 	private async updateKmsFrontmatter(file: TFile, pageUrl: string, kmsOpen: boolean): Promise<void> {
@@ -837,23 +846,6 @@ export class ZenPublishFeature {
 		return null;
 	}
 
-	private async prepareConfluencePublishContent(
-		rawContent: string,
-		client: ConfluenceClient
-	): Promise<{ updatedContent: string; publishContent: string }> {
-		const split = this.splitFrontmatterContent(rawContent);
-		const titleCache = new Map<string, string | null>();
-		const result = await replaceBareKmsLinks(split.body, (pageId, url) => {
-			return this.resolveKmsTitleWithCache(pageId, url, client, titleCache);
-		});
-		const publishBody = await replaceWikiLinksWithKmsUrl(result.content, (noteName) => {
-			return this.resolveKmsUrlFromWikiLink(noteName);
-		});
-		const updatedContent = split.hasFrontmatter ? `${split.frontmatter}${result.content}` : result.content;
-		const publishContent = split.hasFrontmatter ? `${split.frontmatter}${publishBody}` : publishBody;
-		return { updatedContent, publishContent };
-	}
-
 	private async resolveKmsTitleWithCache(
 		pageId: string,
 		url: string,
@@ -875,87 +867,12 @@ export class ZenPublishFeature {
 		}
 	}
 
-	private async tryUpdateKmsLinksInNote(file: TFile, rawContent: string, updatedContent: string): Promise<void> {
-		if (rawContent === updatedContent) {
-			return;
-		}
-		try {
-			await this.app.vault.modify(file, updatedContent);
-			this.log('[Publish to Confluence] KMS links updated');
-		} catch (error) {
-			this.log(`[Publish to Confluence] Failed to update KMS links: ${(error as Error).message}`, 'warn');
-		}
-	}
-
-	private async resolveKmsUrlFromWikiLink(noteName: string): Promise<string | null> {
-		const file = this.findMarkdownFileByName(noteName);
-		if (!file) {
-			return null;
-		}
-		const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-		const cached = this.normalizeKmsUrl(frontmatter?.kms_url);
-		if (cached) {
-			return cached;
-		}
-		try {
-			const content = await this.app.vault.read(file);
-			return this.extractKmsUrlFromFrontmatter(content);
-		} catch (error) {
-			this.log(`[Publish to Confluence] Failed to read note: ${file.path}`, 'warn');
-			return null;
-		}
-	}
-
 	private normalizeKmsUrl(value: unknown): string | null {
 		if (typeof value !== 'string') {
 			return null;
 		}
 		const trimmed = value.trim();
 		return trimmed ? trimmed : null;
-	}
-
-	private findMarkdownFileByName(noteName: string): TFile | null {
-		const trimmed = noteName.trim();
-		if (!trimmed) {
-			return null;
-		}
-		let lookup = trimmed.replace(/^\.\//, '').replace(/^\//, '');
-		if (!lookup.toLowerCase().endsWith('.md')) {
-			lookup = `${lookup}.md`;
-		}
-		const direct = this.app.vault.getFileByPath(lookup);
-		if (direct) {
-			return direct;
-		}
-		const baseName = lookup.split('/').pop()?.toLowerCase() || '';
-		const files = this.app.vault.getMarkdownFiles();
-		return files.find(file => file.name.toLowerCase() === baseName)
-			|| files.find(file => file.basename.toLowerCase() === trimmed.toLowerCase())
-			|| null;
-	}
-
-	private extractKmsUrlFromFrontmatter(content: string): string | null {
-		const normalized = content.replace(/\r\n/g, '\n');
-		if (!normalized.startsWith('---\n')) {
-			return null;
-		}
-		const endIndex = normalized.indexOf('\n---', 4);
-		if (endIndex === -1) {
-			return null;
-		}
-		const frontmatter = normalized.slice(4, endIndex).split('\n');
-		for (const line of frontmatter) {
-			const trimmed = line.trim();
-			if (!trimmed || trimmed.startsWith('#')) {
-				continue;
-			}
-			if (trimmed.startsWith('kms_url:')) {
-				const raw = trimmed.substring('kms_url:'.length).trim();
-				const cleaned = raw.replace(/^['"]/, '').replace(/['"]$/, '').trim();
-				return cleaned || null;
-			}
-		}
-		return null;
 	}
 
 	private splitFrontmatterContent(content: string): { frontmatter: string; body: string; hasFrontmatter: boolean } {

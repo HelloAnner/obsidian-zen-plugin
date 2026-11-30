@@ -42,33 +42,32 @@ export async function replaceBareKmsLinks(
 	return { content: out, changed };
 }
 
-/**
- * 替换 Obsidian Wiki 链接为 KMS 超链
- *
- * @param content 原始文本
- * @param resolveKmsUrl 根据笔记名解析 kms_url
- */
-export async function replaceWikiLinksWithKmsUrl(
-	content: string,
-	resolveKmsUrl: (noteName: string) => Promise<string | null>
-): Promise<string> {
-	const wikiRegex = /\[\[([^\]|]+)(\|([^\]]+))?\]\]/g;
-	let out = '';
-	let lastIndex = 0;
-	let match: RegExpExecArray | null;
-	const cache = new Map<string, string | null>();
+interface NoteReference {
+	link: string;
+	original: string;
+	displayText?: string;
+	position: { start: { offset: number }; end: { offset: number } };
+}
 
-	while ((match = wikiRegex.exec(content)) !== null) {
-		const start = match.index;
-		const raw = match[0];
-		out += content.slice(lastIndex, start);
-		const result = await buildWikiReplacement(match, resolveKmsUrl, cache);
-		out += result ?? raw;
-		lastIndex = start + raw.length;
+export function replaceNoteLinksForKms(content: string, links: readonly NoteReference[],
+	resolve: (path: string) => string | null | undefined): string {
+	let out = '', cursor = 0;
+	for (const ref of [...links].sort((a, b) => a.position.start.offset - b.position.start.offset)) {
+		const start = ref.position.start.offset, end = ref.position.end.offset;
+		if (start < cursor || content.slice(start, end) !== ref.original) continue;
+		const path = ref.link.split('#')[0];
+		if (!path || /^(?:[a-z][a-z+.-]*:|\/\/)/i.test(path)) continue;
+		const target = resolve(path);
+		// undefined denotes an attachment rather than a note.
+		if (target === undefined) continue;
+		const label = escapeMarkdownText(ref.displayText || ref.link);
+		let url: URL | undefined;
+		try { if (target) url = new URL(target); } catch { /* Invalid properties publish as text. */ }
+		out += content.slice(cursor, start) + (url && /^https?:$/.test(url.protocol)
+			? `[${label}](<${url.href}>)` : label);
+		cursor = end;
 	}
-
-	out += content.slice(lastIndex);
-	return out;
+	return out + content.slice(cursor);
 }
 
 async function buildBareKmsReplacement(
@@ -96,28 +95,6 @@ async function buildBareKmsReplacement(
 		text: `[${escapeMarkdownText(title)}](${url})${suffix}`,
 		changed: true
 	};
-}
-
-async function buildWikiReplacement(
-	match: RegExpExecArray,
-	resolveKmsUrl: (noteName: string) => Promise<string | null>,
-	cache: Map<string, string | null>
-): Promise<string | null> {
-	const targetRaw = (match[1] || '').trim();
-	if (!targetRaw) {
-		return null;
-	}
-
-	const displayRaw = (match[3] || '').trim();
-	const noteName = stripWikiTarget(targetRaw);
-	const displayText = displayRaw || noteName;
-	const url = await resolveKmsUrlCached(noteName, resolveKmsUrl, cache);
-
-	if (!url) {
-		return null;
-	}
-
-	return `[${escapeMarkdownText(displayText)}](${url})`;
 }
 
 function findMarkdownLinkRanges(content: string): Array<{ start: number; end: number }> {
@@ -156,37 +133,4 @@ function extractPageId(url: string): string | null {
 
 function escapeMarkdownText(text: string): string {
 	return text.replace(/\\/g, '\\\\').replace(/\[/g, '\\[').replace(/]/g, '\\]');
-}
-
-function stripWikiTarget(target: string): string {
-	const hashIndex = target.indexOf('#');
-	const blockIndex = target.indexOf('^');
-	const cutIndex = firstPositiveIndex(hashIndex, blockIndex);
-	if (cutIndex === -1) {
-		return target.trim();
-	}
-	return target.slice(0, cutIndex).trim();
-}
-
-function firstPositiveIndex(a: number, b: number): number {
-	if (a === -1) {
-		return b;
-	}
-	if (b === -1) {
-		return a;
-	}
-	return Math.min(a, b);
-}
-
-async function resolveKmsUrlCached(
-	noteName: string,
-	resolveKmsUrl: (noteName: string) => Promise<string | null>,
-	cache: Map<string, string | null>
-): Promise<string | null> {
-	if (cache.has(noteName)) {
-		return cache.get(noteName) ?? null;
-	}
-	const url = await resolveKmsUrl(noteName);
-	cache.set(noteName, url ?? null);
-	return url ?? null;
 }

@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ConfluenceMarkdownConverter } from '../src/publish/confluence/markdown-to-confluence';
 
+import { replaceNoteLinksForKms } from '../src/publish/confluence/kms-link-utils';
+
+test('publishes relative note links as KMS URLs or plain alias text', async () => {
+	const source = '[已发布](../目录/A.md) 和 [[./B|仅文字]]，`[[./B|仅文字]]`';
+	const refs = [['[已发布](../目录/A.md)', '../目录/A.md', '已发布'], ['[[./B|仅文字]]', './B', '仅文字']].map(([original, link, displayText]) => {
+		const offset = source.indexOf(original);
+		return { original, link, displayText, position: { start: { offset }, end: { offset: offset + original.length } } };
+	});
+	const html = await convert(replaceNoteLinksForKms(source, refs, path => path === '../目录/A.md' ? 'https://kms.example/pages/1' : null));
+	assert.match(html, /<a href="https:\/\/kms\.example\/pages\/1"[^>]*>已发布<\/a> 和 仅文字，<code>\[\[\.\/B\|仅文字\]\]<\/code>/);
+});
+
 const convert = (markdown: string) => new ConfluenceMarkdownConverter().convert(markdown);
 const mark = (text: string) => `<span style="background-color: #FFECB0; color: #172B4D;">${text}</span>`;
 
