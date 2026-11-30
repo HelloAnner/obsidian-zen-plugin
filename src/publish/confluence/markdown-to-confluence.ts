@@ -2,6 +2,7 @@ import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 import type { Root } from 'hast';
 import remarkParse from 'remark-parse';
+import { remarkObsidianHighlight } from './remark-obsidian-highlight';
 import remarkGfm from 'remark-gfm';
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from 'rehype-raw';
@@ -51,6 +52,7 @@ function kmsInlineStyles() {
 const htmlProcessor = unified()
 	.use(remarkParse)
 	.use(remarkGfm)
+	.use(remarkObsidianHighlight)
 	.use(remarkRehype, { allowDangerousHtml: true })
 	.use(rehypeRaw)
 	.use(kmsInlineStyles)
@@ -535,10 +537,7 @@ function postProcessMarkHighlights(content: string): string {
 			}
 		}
 
-		let rgb = parseColorToRGB(bgRaw);
-		if (!rgb) {
-			rgb = { r: 255, g: 235, b: 230 };
-		}
+		const rgb = parseColorToRGB(bgRaw) ?? { r: 255, g: 236, b: 176 };
 
 		const mapped = mapToConfluenceHighlight(rgb.r, rgb.g, rgb.b);
 		return `<span style="background-color: ${mapped.bg}; color: ${mapped.text};">${inner}</span>`;
